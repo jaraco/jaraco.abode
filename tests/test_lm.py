@@ -138,3 +138,43 @@ class TestLM:
         assert device.humidity_unit is None
         assert device.lux is None
         assert device.lux_unit is None
+
+    def test_lm_negative_temp(self, m):
+        """Tests that a temperature below zero keeps its sign (#44)."""
+        # Set up URLs
+        m.post(urls.LOGIN, json=LOGIN.post_response_ok())
+        m.get(urls.OAUTH_TOKEN, json=OAUTH_CLAIMS.get_response_ok())
+        m.get(urls.PANEL, json=PANEL.get_response_ok(mode='standby'))
+        m.get(
+            urls.DEVICES,
+            json=LM.device(status='-7 °F', temp='-7 °F', lux='', humidity=''),
+        )
+
+        # Logout to reset everything
+        self.client.logout()
+
+        device = self.client.get_device(LM.DEVICE_ID)
+
+        assert device.has_temp
+        assert device.temp == -7
+        assert device.temp_unit == '°F'
+
+        # A fractional negative reading in Celsius
+        device_url = urls.DEVICE.format(id=LM.DEVICE_ID)
+        m.get(
+            device_url,
+            json=LM.device(status='-21.5 °C', temp='-21.5 °C', lux='', humidity=''),
+        )
+        device.refresh()
+
+        assert device.temp == -21.5
+        assert device.temp_unit == '°C'
+
+        # A Unicode minus sign (U+2212)
+        m.get(
+            device_url,
+            json=LM.device(status='\u22123 °F', temp='\u22123 °F', lux='', humidity=''),
+        )
+        device.refresh()
+
+        assert device.temp == -3
