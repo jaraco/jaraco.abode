@@ -1,0 +1,1 @@
+Sensor temperatures below zero now keep their minus sign (``-7 °F`` was read as ``7.0``).

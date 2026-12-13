@@ -18,7 +18,9 @@ class Sensor(base.Device):
         value = self._get_status(key)
 
         if value and any(i.isdigit() for i in value):
-            return float(re.sub("[^0-9.]", "", value))
+            # Keep the sign: "-7 °F" is -7.0, not 7.0 (#44). Accept U+2212 too.
+            number = re.search(r'[-\u2212]?(?:\d+\.?\d*|\.\d+)', value).group()
+            return float(number.replace('\u2212', '-'))
 
     @property
     def temp(self):
